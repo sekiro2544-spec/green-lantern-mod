@@ -1,0 +1,23 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="powerring"
+version="1.0.0"
+displayName="Power Ring (Green Lantern fan mod)"
+description="Power ring: flight, green beam, shield and a charging lantern."
+
+[[dependencies.powerring]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.powerring]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"

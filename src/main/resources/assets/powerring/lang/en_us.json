@@ -1,0 +1,9 @@
+{
+  "item.powerring.power_ring": "Power Ring",
+  "block.powerring.power_lantern": "Power Lantern",
+  "itemGroup.powerring": "Green Lantern",
+  "tooltip.powerring.energy": "Energy: %s / %s",
+  "tooltip.powerring.help": "Right-click: beam, Shift+right-click: shield. Flight while held",
+  "message.powerring.no_energy": "Not enough energy! Charge the ring at the lantern",
+  "message.powerring.charged": "Ring charged"
+}

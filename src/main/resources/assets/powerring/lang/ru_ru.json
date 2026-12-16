@@ -1,0 +1,9 @@
+{
+  "item.powerring.power_ring": "Кольцо силы",
+  "block.powerring.power_lantern": "Фонарь силы",
+  "itemGroup.powerring": "Зелёный Фонарь",
+  "tooltip.powerring.energy": "Энергия: %s / %s",
+  "tooltip.powerring.help": "ПКМ: луч, Shift+ПКМ: щит. В руке даёт полёт",
+  "message.powerring.no_energy": "Мало энергии! Зарядите кольцо у фонаря",
+  "message.powerring.charged": "Кольцо заряжено"
+}

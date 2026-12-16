@@ -1,0 +1,56 @@
+package com.fanmod.powerring;
+
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+
+@Mod(PowerRingMod.MODID)
+public class PowerRingMod {
+    public static final String MODID = "powerring";
+
+    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MODID);
+    public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MODID);
+    public static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, MODID);
+
+    public static final RegistryObject<Item> POWER_RING = ITEMS.register("power_ring",
+            () -> new PowerRingItem(new Item.Properties().stacksTo(1)));
+
+    public static final RegistryObject<Block> POWER_LANTERN = BLOCKS.register("power_lantern",
+            () -> new PowerLanternBlock(BlockBehaviour.Properties.of()
+                    .strength(2.0F)
+                    .sound(SoundType.LANTERN)
+                    .lightLevel(state -> 15)
+                    .noOcclusion()));
+
+    public static final RegistryObject<Item> POWER_LANTERN_ITEM = ITEMS.register("power_lantern",
+            () -> new BlockItem(POWER_LANTERN.get(), new Item.Properties()));
+
+    public static final RegistryObject<CreativeModeTab> TAB = TABS.register("main",
+            () -> CreativeModeTab.builder()
+                    .title(Component.translatable("itemGroup.powerring"))
+                    .icon(() -> new ItemStack(POWER_RING.get()))
+                    .displayItems((parameters, output) -> {
+                        output.accept(POWER_RING.get());
+                        output.accept(POWER_LANTERN_ITEM.get());
+                    })
+                    .build());
+
+    public PowerRingMod() {
+        IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        BLOCKS.register(bus);
+        ITEMS.register(bus);
+        TABS.register(bus);
+    }
+}
