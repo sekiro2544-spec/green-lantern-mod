@@ -14,7 +14,9 @@ jobs:
           curl -fsSLo mdk.zip https://maven.minecraftforge.net/net/minecraftforge/forge/1.20.1-47.4.10/forge-1.20.1-47.4.10-mdk.zip
           unzip -q mdk.zip -d mdk
           rm -rf mdk/src
-          cp -r src mdk/
+          ZIP=$(ls green_lantern*.zip | sort -V | tail -n 1)
+          unzip -q "$ZIP" 'src/*' -d mod
+          cp -r mod/src mdk/
           sed -i 's/^mod_id=.*/mod_id=powerring/' mdk/gradle.properties
           cd mdk
           chmod +x gradlew
