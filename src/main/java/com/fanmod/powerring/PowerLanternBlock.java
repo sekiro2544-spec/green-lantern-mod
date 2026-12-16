@@ -2,7 +2,7 @@ package com.fanmod.powerring;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
@@ -14,11 +14,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class PowerLanternBlock extends Block {
-    private static final VoxelShape SHAPE = Block.box(3, 0, 3, 13, 15, 13);
+    private static final VoxelShape SHAPE = Block.box(2, 0, 2, 14, 16, 14);
 
     public PowerLanternBlock(Properties properties) {
         super(properties);
@@ -34,21 +35,17 @@ public class PowerLanternBlock extends Block {
                                  InteractionHand hand, BlockHitResult hit) {
         ItemStack held = player.getItemInHand(hand);
         boolean holding = held.getItem() instanceof PowerRingItem;
-        // На клиенте данных о надетом кольце нет, берём из синхронизации
         boolean worn = level.isClientSide
                 ? ClientState.PLAYERS.containsKey(player.getUUID()) && ClientState.PLAYERS.get(player.getUUID()).worn()
                 : RingData.isWearing(player);
         if (!holding && !worn) return InteractionResult.PASS;
 
-        if (!level.isClientSide) {
+        if (player instanceof ServerPlayer server) {
             if (holding) PowerRingItem.setEnergy(held, PowerRingItem.MAX_ENERGY);
             if (worn) RingData.setEnergy(player, PowerRingItem.MAX_ENERGY);
-        }
-
-        if (level instanceof ServerLevel server) {
-            server.sendParticles(PowerRingItem.GREEN, pos.getX() + 0.5, pos.getY() + 0.6, pos.getZ() + 0.5,
-                    40, 0.4, 0.4, 0.4, 0);
-            server.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.2F);
+            Vec3 lamp = Vec3.atCenterOf(pos);
+            Network.effect(server, Network.DASH, lamp, player.position().add(0, 1.0D, 0), 14);
+            level.playSound(null, pos, SoundEvents.BEACON_ACTIVATE, SoundSource.BLOCKS, 1.0F, 1.2F);
             player.displayClientMessage(Component.translatable("message.powerring.charged"), true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

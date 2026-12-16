@@ -12,32 +12,49 @@ import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RenderArmEvent;
+import net.minecraftforge.client.event.RenderHandEvent;
 import net.minecraftforge.client.event.RenderPlayerEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Клавиши и анимация полёта. */
+/** Клавиши, позы полёта и выстрелов. */
 @Mod.EventBusSubscriber(modid = PowerRingMod.MODID, value = Dist.CLIENT)
 public class ClientEvents {
     private static final float MAX_TILT = 80.0F;
-    // Наклон тела каждого игрока: {прошлый тик, текущий тик}
     private static final Map<UUID, float[]> TILT = new HashMap<>();
+    private static boolean holding;
 
-    private static final HumanoidModel.ArmPose FLY =
-            HumanoidModel.ArmPose.create("POWERRING_FLY", false, ClientEvents::pose);
+    private static final HumanoidModel.ArmPose POSE =
+            HumanoidModel.ArmPose.create("POWERRING", false, ClientEvents::pose);
+
+    private static Network.StateMessage worn(Player player) {
+        Network.StateMessage state = ClientState.PLAYERS.get(player.getUUID());
+        return state != null && state.worn() ? state : null;
+    }
 
     private static boolean isFlying(Player player) {
-        Network.StateMessage state = ClientState.PLAYERS.get(player.getUUID());
-        if (state == null || !state.worn()) return false;
-        // Свой полёт клиент знает сразу, чужой приходит с сервера
+        Network.StateMessage state = worn(player);
+        if (state == null) return false;
         return player == Minecraft.getInstance().player ? player.getAbilities().flying : state.flying();
+    }
+
+    private static boolean isAiming(Player player) {
+        Network.StateMessage state = worn(player);
+        return state != null && (ClientState.CASTS.containsKey(player.getUUID()) || state.grabbed() >= 0
+                || (state.flags() & (Abilities.FLAG_BEAM | Abilities.FLAG_SHIELD)) != 0);
+    }
+
+    private static void send(int action) {
+        Network.CHANNEL.sendToServer(new Network.KeyMessage(action, 0, 0));
     }
 
     @SubscribeEvent
@@ -46,13 +63,21 @@ public class ClientEvents {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
 
-        while (ClientSetup.USE.consumeClick()) send(Network.USE);
-        while (ClientSetup.NEXT.consumeClick()) {
-            send(mc.player.isShiftKeyDown() ? Network.PREVIOUS : Network.NEXT);
+        while (ClientSetup.USE.consumeClick()) {
+            send(Network.START);
+            holding = true;
+        }
+        if (holding && !ClientSetup.USE.isDown()) {
+            send(Network.STOP);
+            holding = false;
+        }
+        while (ClientSetup.MENU.consumeClick()) {
+            if (worn(mc.player) != null) mc.setScreen(new AbilityScreen());
         }
         while (ClientSetup.REMOVE.consumeClick()) send(Network.REMOVE);
 
         if (mc.isPaused()) return;
+        ClientState.tick();
         for (AbstractClientPlayer player : mc.level.players()) {
             float[] tilt = TILT.computeIfAbsent(player.getUUID(), id -> new float[2]);
             double dx = player.getX() - player.xo;
@@ -64,31 +89,57 @@ public class ClientEvents {
         }
     }
 
-    private static void send(int action) {
-        Network.CHANNEL.sendToServer(new Network.KeyMessage(action));
-    }
-
     private static float tilt(UUID id, float partialTick) {
         float[] tilt = TILT.get(id);
         return tilt == null ? 0.0F : Mth.lerp(partialTick, tilt[0], tilt[1]);
     }
 
     private static void pose(HumanoidModel<?> model, LivingEntity entity, HumanoidArm arm) {
-        float tilt = tilt(entity.getUUID(), Minecraft.getInstance().getFrameTime());
+        if (!(entity instanceof Player player)) return;
+        float partial = Minecraft.getInstance().getFrameTime();
+        float tilt = tilt(player.getUUID(), partial);
         float amount = Mth.clamp(tilt / 50.0F, 0.0F, 1.0F);
+        boolean flying = isFlying(player);
+        ClientState.Fx cast = ClientState.CASTS.get(player.getUUID());
+        int type = cast == null ? -1 : cast.data.type();
+        float age = cast == null ? 0.0F : cast.age + partial;
+        float pitch = (float) Math.toRadians(player.getViewXRot(partial));
+        float forward = -Mth.HALF_PI + pitch - (float) Math.toRadians(tilt);
 
         if (arm == HumanoidArm.RIGHT) {
-            // Правая рука с кольцом вытягивается вперёд
-            model.rightArm.xRot = Mth.lerp(amount, 0.0F, -3.05F);
-            model.rightArm.yRot = 0.0F;
-            model.rightArm.zRot = Mth.lerp(amount, 0.35F, 0.0F);
-            model.rightLeg.xRot = 0.05F;
-            model.leftLeg.xRot = Mth.lerp(amount, 0.3F, 0.1F);
-            model.head.xRot -= (float) Math.toRadians(tilt) * 0.8F;
+            if (flying) {
+                model.rightArm.xRot = Mth.lerp(amount, 0.0F, -3.05F);
+                model.rightArm.yRot = 0.0F;
+                model.rightArm.zRot = Mth.lerp(amount, 0.35F, 0.0F);
+                model.rightLeg.xRot = 0.05F;
+                model.leftLeg.xRot = Mth.lerp(amount, 0.3F, 0.1F);
+                model.head.xRot -= (float) Math.toRadians(tilt) * 0.8F;
+            }
+            if (isAiming(player)) {
+                model.rightArm.yRot = -0.05F;
+                model.rightArm.zRot = 0.0F;
+                if (type == Network.HAMMER) {
+                    // Замах над головой и удар
+                    float k = Mth.clamp(age / 10.0F, 0.0F, 1.0F);
+                    model.rightArm.xRot = Mth.lerp(k * k * k, -3.1F, -0.7F);
+                } else if (type == Network.NOVA) {
+                    model.rightArm.xRot = 0.0F;
+                    model.rightArm.zRot = 1.6F;
+                } else {
+                    float recoil = cast == null ? 0.0F : Math.max(0.0F, 1.0F - age / 5.0F);
+                    model.rightArm.xRot = forward - recoil * 0.45F;
+                }
+            }
         } else {
-            model.leftArm.xRot = 0.1F;
-            model.leftArm.yRot = 0.0F;
-            model.leftArm.zRot = Mth.lerp(amount, -0.35F, -0.1F);
+            if (flying) {
+                model.leftArm.xRot = 0.1F;
+                model.leftArm.yRot = 0.0F;
+                model.leftArm.zRot = Mth.lerp(amount, -0.35F, -0.1F);
+            }
+            if (type == Network.NOVA) {
+                model.leftArm.xRot = 0.0F;
+                model.leftArm.zRot = -1.6F;
+            }
         }
     }
 
@@ -97,16 +148,18 @@ public class ClientEvents {
         Player player = event.getEntity();
         PoseStack stack = event.getPoseStack();
         stack.pushPose();
-        if (!isFlying(player)) return;
 
+        boolean flying = isFlying(player);
+        if (!flying && !isAiming(player)) return;
         PlayerModel<AbstractClientPlayer> model = event.getRenderer().getModel();
-        model.rightArmPose = FLY;
-        model.leftArmPose = FLY;
+        model.rightArmPose = POSE;
+        ClientState.Fx cast = ClientState.CASTS.get(player.getUUID());
+        if (flying || cast != null && cast.data.type() == Network.NOVA) model.leftArmPose = POSE;
+        if (!flying) return;
 
         float partial = event.getPartialTick();
         float yaw = Mth.rotLerp(partial, player.yBodyRotO, player.yBodyRot);
         float hover = Mth.sin((player.tickCount + partial) * 0.12F) * 0.06F;
-
         stack.translate(0.0D, 0.9D + hover, 0.0D);
         stack.mulPose(Axis.YP.rotationDegrees(-yaw));
         stack.mulPose(Axis.XP.rotationDegrees(tilt(player.getUUID(), partial)));
@@ -119,9 +172,41 @@ public class ClientEvents {
         event.getPoseStack().popPose();
     }
 
+    // Отдача руки от первого лица
+    @SubscribeEvent
+    public static void onHand(RenderHandEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || event.getHand() != InteractionHand.MAIN_HAND || !isAiming(mc.player)) return;
+        ClientState.Fx cast = ClientState.CASTS.get(mc.player.getUUID());
+        float age = cast == null ? 14.0F : cast.age + event.getPartialTick();
+        float kick = Math.max(0.0F, 1.0F - age / 7.0F);
+        PoseStack stack = event.getPoseStack();
+        if (cast != null && cast.data.type() == Network.HAMMER) {
+            float k = Mth.clamp(age / 10.0F, 0.0F, 1.0F);
+            stack.translate(0.0D, 0.35D * (1.0F - k * k * k) - 0.1D, -0.2D * k);
+        } else {
+            stack.translate(-0.12D, 0.08D, -0.2D + kick * 0.25D);
+        }
+    }
+
+    // Кольцо на руке от первого лица
+    @SubscribeEvent
+    public static void onArm(RenderArmEvent event) {
+        AbstractClientPlayer player = event.getPlayer();
+        Network.StateMessage state = worn(player);
+        if (state == null || event.getArm() != HumanoidArm.RIGHT) return;
+        PoseStack stack = event.getPoseStack();
+        stack.pushPose();
+        stack.translate(-5.0F / 16.0F, 2.0F / 16.0F, 0.0F);
+        stack.mulPose(Axis.ZP.rotation(0.05F));
+        SuitLayer.drawRing(stack, event.getMultiBufferSource(), event.getPackedLight(), player, state.energy() > 0);
+        stack.popPose();
+    }
+
     @SubscribeEvent
     public static void onLeave(ClientPlayerNetworkEvent.LoggingOut event) {
-        ClientState.PLAYERS.clear();
+        ClientState.clear();
         TILT.clear();
+        holding = false;
     }
 }

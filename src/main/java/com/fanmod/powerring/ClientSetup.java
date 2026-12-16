@@ -1,30 +1,34 @@
 package com.fanmod.powerring;
 
-import org.lwjgl.glfw.GLFW;
-
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
 
 @Mod.EventBusSubscriber(modid = PowerRingMod.MODID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class ClientSetup {
     private static final String CATEGORY = "key.categories.powerring";
     public static final KeyMapping USE = new KeyMapping("key.powerring.use", GLFW.GLFW_KEY_R, CATEGORY);
-    public static final KeyMapping NEXT = new KeyMapping("key.powerring.next", GLFW.GLFW_KEY_G, CATEGORY);
+    public static final KeyMapping MENU = new KeyMapping("key.powerring.menu", GLFW.GLFW_KEY_G, CATEGORY);
     public static final KeyMapping REMOVE = new KeyMapping("key.powerring.remove", GLFW.GLFW_KEY_V, CATEGORY);
+
+    public static ResourceLocation icon(Ability ability) {
+        return new ResourceLocation(PowerRingMod.MODID, "textures/gui/" + ability.id() + ".png");
+    }
 
     @SubscribeEvent
     public static void keys(RegisterKeyMappingsEvent event) {
         event.register(USE);
-        event.register(NEXT);
+        event.register(MENU);
         event.register(REMOVE);
     }
 
@@ -36,7 +40,6 @@ public class ClientSetup {
         }
     }
 
-    // Полоска энергии и выбранная способность слева сверху
     @SubscribeEvent
     public static void overlay(RegisterGuiOverlaysEvent event) {
         event.registerAboveAll("ring_hud", (gui, graphics, partialTick, width, height) -> draw(graphics));
@@ -48,12 +51,15 @@ public class ClientSetup {
         Network.StateMessage state = ClientState.PLAYERS.get(mc.player.getUUID());
         if (state == null || !state.worn()) return;
 
-        graphics.fill(7, 7, 109, 15, 0xAA000000);
-        graphics.fill(8, 8, 8 + 100 * state.energy() / PowerRingItem.MAX_ENERGY, 14, 0xFF33FF55);
-        graphics.drawString(mc.font, Component.translatable(Ability.byIndex(state.ability()).key()),
-                8, 19, 0x66FF88);
+        Ability ability = Ability.byIndex(state.ability());
+        graphics.fill(6, 6, 134, 30, 0xAA001408);
+        graphics.fill(6, 6, 134, 7, 0xFF33FF66);
+        graphics.blit(icon(ability), 10, 10, 0, 0, 16, 16, 16, 16);
+        graphics.drawString(mc.font, Component.translatable(ability.key()), 30, 10, 0x9CFFB8);
+        graphics.fill(30, 21, 130, 26, 0xFF06301A);
+        graphics.fill(30, 21, 30 + 100 * state.energy() / PowerRingItem.MAX_ENERGY, 26, 0xFF33FF66);
         graphics.drawString(mc.font, Component.translatable("hud.powerring.keys",
-                USE.getTranslatedKeyMessage(), NEXT.getTranslatedKeyMessage(),
-                REMOVE.getTranslatedKeyMessage()), 8, 30, 0xAAAAAA);
+                USE.getTranslatedKeyMessage(), MENU.getTranslatedKeyMessage(),
+                REMOVE.getTranslatedKeyMessage()), 8, 34, 0xAAAAAA);
     }
 }
