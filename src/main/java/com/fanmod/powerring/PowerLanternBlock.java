@@ -32,14 +32,17 @@ public class PowerLanternBlock extends Block {
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
                                  InteractionHand hand, BlockHitResult hit) {
-        ItemStack ring = PowerRingItem.findHeld(player);
-        if (ring.isEmpty()) return InteractionResult.PASS;
+        ItemStack held = player.getItemInHand(hand);
+        boolean holding = held.getItem() instanceof PowerRingItem;
+        // На клиенте данных о надетом кольце нет, берём из синхронизации
+        boolean worn = level.isClientSide
+                ? ClientState.PLAYERS.containsKey(player.getUUID()) && ClientState.PLAYERS.get(player.getUUID()).worn()
+                : RingData.isWearing(player);
+        if (!holding && !worn) return InteractionResult.PASS;
 
-        // Заряжаем оба кольца, если они в обеих руках
-        for (ItemStack stack : new ItemStack[]{player.getMainHandItem(), player.getOffhandItem()}) {
-            if (stack.getItem() instanceof PowerRingItem) {
-                PowerRingItem.setEnergy(stack, PowerRingItem.MAX_ENERGY);
-            }
+        if (!level.isClientSide) {
+            if (holding) PowerRingItem.setEnergy(held, PowerRingItem.MAX_ENERGY);
+            if (worn) RingData.setEnergy(player, PowerRingItem.MAX_ENERGY);
         }
 
         if (level instanceof ServerLevel server) {

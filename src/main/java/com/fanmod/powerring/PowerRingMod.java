@@ -9,6 +9,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -34,6 +35,15 @@ public class PowerRingMod {
                     .lightLevel(state -> 15)
                     .noOcclusion()));
 
+    public static final RegistryObject<Block> CONSTRUCT = BLOCKS.register("construct",
+            () -> new ConstructBlock(BlockBehaviour.Properties.of()
+                    .strength(2.0F, 1200.0F)
+                    .sound(SoundType.GLASS)
+                    .lightLevel(state -> 10)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noLootTable()
+                    .noOcclusion()));
+
     public static final RegistryObject<Item> POWER_LANTERN_ITEM = ITEMS.register("power_lantern",
             () -> new BlockItem(POWER_LANTERN.get(), new Item.Properties()));
 
@@ -52,5 +62,6 @@ public class PowerRingMod {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         TABS.register(bus);
+        Network.register();
     }
 }
